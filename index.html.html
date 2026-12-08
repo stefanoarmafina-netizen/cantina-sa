@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1e3d2b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Cantina SA - Gestione Vini</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --card-bg: rgba(255, 253, 249, 0.97);
+            --primary-green: #1e3d2b;
+            --secondary-sage: #6b8466;
+            --light-sage: #e8efe6;
+            --wood-accent: #5c3a21;
+            --text-dark: #1c241f;
+            --text-muted: #556159;
+            --border-color: #d6cbbd;
+            --star-gold: #d4a017;
+            --danger: #b83232;
+            --excel-green: #1d6f42;
+            --shadow: 0 8px 24px rgba(25, 14, 7, 0.28);
+            --radius: 14px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #3b2314;
+            background-image: 
+                linear-gradient(180deg, rgba(24, 13, 6, 0.35) 0%, rgba(24, 13, 6, 0.55) 100%),
+                repeating-linear-gradient(
+                    90deg,
+                    #4a2c18 0px,
+                    #58351e 38px,
+                    #3e2413 78px,
+                    #241309 80px,
+                    #52311b 82px,
+                    #462916 125px,
+                    #382011 158px,
+                    #221208 160px
+                ),
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(255, 255, 255, 0.02) 0px,
+                    rgba(0, 0, 0, 0.06) 3px,
+                    transparent 6px
+                );
+            background-attachment: fixed;
+            color: var(--text-dark);
+            line-height: 1.45;
+            padding-bottom: 40px;
+        }
+
+        #toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background-color: var(--primary-green);
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.92rem;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+            z-index: 9999;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+            pointer-events: none;
+        }
+
+        #toast.show { opacity: 1; transform: translateY(0); }
+        #toast.error { background-color: var(--danger); }
+
+        header {
+            background-color: rgba(253, 251, 247, 0.98);
+            backdrop-filter: blur(8px);
+            border-bottom: 3px solid var(--wood-accent);
+            padding: 12px 24px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+        }
+
+        .header-container {
+            max-width: 1480px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .brand-logo {
+            width: 50px;
+            height: 50px;
+            object-fit: contain;
+            border-radius: 10px;
+            border: 1.5px solid var(--border-color);
+            background-color: #f9f7f2;
+            padding: 2px;
+        }
+
+        .brand-text h1 {
+            font-size: 1.32rem;
+            color: var(--primary-green);
+            letter-spacing: -0.02em;
+            font-weight: 800;
+        }
+
+        .brand-text p {
+            font-size: 0.8rem;
+            color: var(--wood-accent);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .sync-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.72rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+            background-color: #fff3cd;
+            color: #856404;
+            font-weight: 700;
+        }
+
+        .sync-badge.online { background-color: #d4edda; color: #155724; }
+        .sync-badge.offline { background-color: #f8d7da; color: #721c24; }
+
+        .header-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 8px 13px;
+            border-radius: 8px;
+            border: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary { background-color: var(--primary-green); color: #fff; }
+        .btn-primary:hover { background-color: #142a1d; }
+        .btn-excel { background-color: var(--excel-green); color: #fff; }
+        .btn-excel:hover { background-color: #155532; }
+        .btn-outline { background-color: #fff; border: 1.5px solid var(--primary-green); color: var(--primary-green); }
+        .btn-outline:hover { background-color: var(--light-sage); }
+        .btn-danger { background-color: #fdeaea; color: var(--danger); padding: 5px 8px; font-size: 0.78rem; }
+        .btn-danger:hover { background-color: var(--danger); color: #fff; }
+        .btn-edit { background-color: var(--light-sage); color: var(--primary-green); padding: 5px 8px; font-size: 0.78rem; }
+        .btn-edit:hover { background-color: var(--secondary-sage); color: #fff; }
+
+        main {
+            max-width: 1480px;
+            margin: 22px auto;
+            padding: 0 18px;
+            display: grid;
+            grid-template-columns: 330px 1fr 290px;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 1200px) {
+            main { grid-template-columns: 320px 1fr; }
+            .photo-sidebar { grid-column: 1 / -1; }
+        }
+
+        @media (max-width: 860px) {
+            main { grid-template-columns: 1fr; }
+        }
+
+        .panel {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 20px;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+
+        .panel-title {
+            font-size: 1.08rem;
+            color: var(--primary-green);
+            margin-bottom: 14px;
+            padding-bottom: 8px;
+            border-bottom: 1.5px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 700;
+        }
+
+        .form-group { margin-bottom: 12px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--primary-green);
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        input[type="date"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 9px 11px;
+            border: 1.5px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 0.92rem;
+            background-color: #ffffff;
+            color: var(--text-dark);
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary-green);
+            box-shadow: 0 0 0 3px rgba(30, 61, 43, 0.12);
+        }
+
+        textarea { resize: vertical; min-height: 68px; }
+
+        #spumante-box {
+            display: none;
+            background-color: var(--light-sage);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            border-left: 4px solid var(--primary-green);
+        }
+
+        .star-rating {
+            display: flex;
+            gap: 6px;
+            font-size: 1.55rem;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .star { color: #d1d6d2; transition: color 0.15s; }
+        .star.active { color: var(--star-gold); }
+
+        .photo-upload-box {
+            border: 2px dashed var(--secondary-sage);
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            background-color: #f7f9f6;
+            font-weight: 600;
+            color: var(--primary-green);
+            font-size: 0.86rem;
+            transition: background 0.2s;
+        }
+
+        .photo-upload-box:hover { background-color: var(--light-sage); }
+
+        #photo-preview-container {
+            margin-top: 8px;
+            display: none;
+            position: relative;
+        }
+
+        #photo-preview {
+            width: 100%;
+            max-height: 150px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .remove-photo-btn {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            background: rgba(0,0,0,0.75);
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 12px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            text-align: center;
+            border-bottom: 3px solid var(--primary-green);
+        }
+
+        .stat-value { font-size: 1.45rem; font-weight: 800; color: var(--primary-green); }
+        .stat-label { font-size: 0.74rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700; }
+
+        .filters-bar {
+            background: var(--card-bg);
+            padding: 12px;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            margin-bottom: 14px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .filters-bar input { flex: 2; min-width: 170px; }
+        .filters-bar select { flex: 1; min-width: 140px; }
+
+        .table-wrapper {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        .table-hint {
+            background-color: #f4f1ea;
+            padding: 6px 14px;
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .table-container { max-height: 620px; overflow-y: auto; overflow-x: auto; }
+
+        table.wine-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.87rem;
+        }
+
+        table.wine-table thead {
+            background-color: var(--primary-green);
+            color: #ffffff;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        table.wine-table th {
+            padding: 11px 9px;
+            font-size: 0.74rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        table.wine-table tbody tr {
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: background-color 0.12s ease;
+        }
+
+        table.wine-table tbody tr:hover { background-color: #f1f6ef; }
+
+        table.wine-table tbody tr.selected-row {
+            background-color: #dfece0;
+            box-shadow: inset 4px 0 0 var(--primary-green);
+        }
+
+        table.wine-table td { padding: 9px; vertical-align: middle; }
+        .td-winery { font-weight: 700; color: var(--secondary-sage); font-size: 0.78rem; text-transform: uppercase; }
+        .td-name { font-weight: 700; color: var(--text-dark); font-size: 0.92rem; }
+        .td-price { font-weight: 700; color: var(--wood-accent); white-space: nowrap; }
+
+        .badge {
+            display: inline-block;
+            font-size: 0.71rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 14px;
+            background-color: var(--light-sage);
+            color: var(--primary-green);
+            white-space: nowrap;
+        }
+
+        .badge-sub {
+            display: block;
+            margin-top: 3px;
+            font-size: 0.67rem;
+            background-color: var(--primary-green);
+            color: #fff;
+            padding: 2px 7px;
+            border-radius: 10px;
+            width: fit-content;
+        }
+
+        .td-stars { color: var(--star-gold); white-space: nowrap; font-size: 0.92rem; }
+        .td-notes { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); font-size: 0.81rem; }
+        .td-actions { white-space: nowrap; display: flex; gap: 4px; }
+
+        .photo-sidebar {
+            position: sticky;
+            top: 90px;
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 18px;
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .photo-sidebar-title {
+            width: 100%;
+            font-size: 0.95rem;
+            font-weight: 800;
+            color: var(--primary-green);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding-bottom: 10px;
+            margin-bottom: 14px;
+            border-bottom: 1.5px solid var(--border-color);
+        }
+
+        .photo-frame {
+            width: 100%;
+            min-height: 300px;
+            max-height: 400px;
+            background-color: #d9eaf4;
+            border: 2px solid #9eb8c7;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+            padding: 8px;
+        }
+
+        .photo-frame.has-image { background-color: #f7f4ed; border-color: var(--border-color); padding: 4px; }
+        .photo-frame img { width: 100%; height: 100%; max-height: 380px; object-fit: contain; border-radius: 6px; cursor: zoom-in; }
+        .photo-placeholder-text { color: #2f4858; font-weight: 800; font-size: 1.15rem; letter-spacing: 0.06em; }
+        .photo-placeholder-sub { color: #4f6b7c; font-size: 0.78rem; margin-top: 6px; padding: 0 12px; }
+
+        .photo-caption { margin-top: 12px; width: 100%; }
+        .photo-caption-winery { font-size: 0.78rem; font-weight: 700; color: var(--secondary-sage); text-transform: uppercase; }
+        .photo-caption-name { font-size: 1rem; font-weight: 800; color: var(--text-dark); }
+        .photo-caption-price {
+            display: inline-block;
+            margin-top: 4px;
+            background-color: #efe5d5;
+            color: var(--wood-accent);
+            font-weight: 800;
+            font-size: 0.85rem;
+            padding: 2px 10px;
+            border-radius: 12px;
+        }
+
+        .photo-caption-notes {
+            margin-top: 8px;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            background: #f5f1e8;
+            padding: 8px;
+            border-radius: 6px;
+            text-align: left;
+            white-space: pre-line;
+            border-left: 3px solid var(--primary-green);
+        }
+
+        #lightbox {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.88);
+            z-index: 10000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            cursor: zoom-out;
+        }
+
+        #lightbox img { max-width: 95%; max-height: 92vh; border-radius: 10px; box-shadow: 0 10px 35px rgba(0,0,0,0.6); }
+    </style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<div id="lightbox" onclick="this.style.display='none'">
+    <img id="lightbox-img" src="" alt="Foto ingrandita">
+</div>
+
+<header>
+    <div class="header-container">
+        <div class="brand">
+            <img src="Logo verde.jpg" alt="Logo SA" class="brand-logo" onerror="this.style.display='none'">
+            <div class="brand-text">
+                <h1>La Mia Cantina</h1>
+                <p>
+                    Archivio &amp; Degustazione Vini
+                    <span id="sync-status" class="sync-badge">⏳ Connessione Cloud...</span>
+                </p>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button type="button" class="btn btn-excel" onclick="window.exportExcel()">📊 Scarica Excel</button>
+            <button type="button" class="btn btn-outline" onclick="window.exportData()">⬇ Backup</button>
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('import-file').click()">⬆ Importa su Cloud</button>
+            <input type="file" id="import-file" accept=".json" style="display:none" onchange="window.importData(event)">
+        </div>
+    </div>
+</header>
+
+<main>
+    <section class="panel">
+        <div class="panel-title">
+            <span id="form-heading">Nuova Bottiglia</span>
+            <button type="button" id="cancel-edit-btn" class="btn btn-danger" style="display:none;" onclick="window.resetForm()">Annulla</button>
+        </div>
+
+        <form id="wine-form" onsubmit="window.saveWine(event)">
+            <input type="hidden" id="wine-id">
+
+            <div class="form-group">
+                <label for="winery">Casa Vinicola *</label>
+                <input type="text" id="winery" placeholder="Es. Ca' del Bosco, Antinori..." required>
+            </div>
+
+            <div class="form-group">
+                <label for="wine-name">Nome Vino *</label>
+                <input type="text" id="wine-name" placeholder="Es. Cuvée Prestige, Tignanello..." required>
+            </div>
+
+            <div class="form-group">
+                <label for="wine-type">Tipologia *</label>
+                <select id="wine-type" required onchange="window.toggleSpumante()">
+                    <option value="">-- Seleziona Tipologia --</option>
+                    <option value="Vino Rosso">Vino Rosso</option>
+                    <option value="Vino Bianco">Vino Bianco</option>
+                    <option value="Vino Rosè">Vino Rosè</option>
+                    <option value="Vino Frizzante">Vino Frizzante</option>
+                    <option value="Vino Dolce">Vino Dolce</option>
+                    <option value="Vino Spumante">Vino Spumante</option>
+                </select>
+            </div>
+
+            <div id="spumante-box">
+                <label for="spumante-dosage">Classificazione Spumante (Residuo Zuccherino)</label>
+                <select id="spumante-dosage">
+                    <option value="Pas dosè (< 1 g/l)">Pas dosè: residuo zuccherino &lt; 1 g/l</option>
+                    <option value="Brut Nature (< 3 g/l)">Brut Nature: &lt; 3 g/l</option>
+                    <option value="Extra Brut (< 6 g/l)">Extra Brut: &lt; 6 g/l</option>
+                    <option value="Brut (< 12 g/l)">Brut: &lt; 12 g/l</option>
+                    <option value="Extra Dry (12-20 g/l)">Extra Dry: 12-20 g/l</option>
+                    <option value="Sec / Secco / Dry (17-32 g/l)">Sec, Secco o Dry: 17-32 g/l</option>
+                    <option value="Demi-sec / Abboccato (32-50 g/l)">Demi-sec o abboccato: 32-50 g/l</option>
+                    <option value="Dolce / Doux (> 50 g/l)">Dolce o Doux: &gt; 50 g/l</option>
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="wine-year">Anno</label>
+                    <input type="text" id="wine-year" placeholder="Es. 2021 o S.A.">
+                </div>
+                <div class="form-group">
+                    <label for="load-date">Data Carico</label>
+                    <input type="date" id="load-date" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="wine-price">Prezzo (€)</label>
+                <input type="number" id="wine-price" step="0.01" min="0" placeholder="Es. 18.50">
+            </div>
+
+            <div class="form-group">
+                <label>Valutazione</label>
+                <div class="star-rating" id="star-container">
+                    <span class="star" data-val="1">★</span>
+                    <span class="star" data-val="2">★</span>
+                    <span class="star" data-val="3">★</span>
+                    <span class="star" data-val="4">★</span>
+                    <span class="star" data-val="5">★</span>
+                </div>
+                <input type="hidden" id="wine-rating" value="0">
+            </div>
+
+            <div class="form-group">
+                <label for="wine-notes">Note</label>
+                <textarea id="wine-notes" placeholder="Vitigno, abbinamenti, scaffale, impressioni..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Foto Etichetta / Bottiglia</label>
+                <div class="photo-upload-box" onclick="document.getElementById('wine-photo').click()">
+                    📷 Tocca per caricare o scattare una foto
+                </div>
+                <input type="file" id="wine-photo" accept="image/*" capture="environment" style="display:none" onchange="window.handlePhoto(event)">
+                <div id="photo-preview-container">
+                    <img id="photo-preview" src="" alt="Anteprima">
+                    <button type="button" class="remove-photo-btn" onclick="window.clearPhoto()">✕</button>
+                </div>
+            </div>
+
+            <button type="submit" id="save-btn" class="btn btn-primary" style="width:100%; justify-content:center; padding: 11px; font-size:0.98rem;">
+                Salva nel Cloud
+            </button>
+        </form>
+    </section>
+
+    <section>
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="stat-value" id="stat-total">0</div>
+                <div class="stat-label">Vini Schedati</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-spumanti">0</div>
+                <div class="stat-label">Spumanti</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-top">0</div>
+                <div class="stat-label">Top (4-5 ★)</div>
+            </div>
+        </div>
+
+        <div class="filters-bar">
+            <input type="text" id="search-input" placeholder="🔍 Cerca casa vinicola, nome, anno o note..." oninput="window.renderWines()">
+            <select id="filter-type" onchange="window.renderWines()">
+                <option value="">Tutte le tipologie</option>
+                <option value="Vino Rosso">Vino Rosso</option>
+                <option value="Vino Bianco">Vino Bianco</option>
+                <option value="Vino Rosè">Vino Rosè</option>
+                <option value="Vino Frizzante">Vino Frizzante</option>
+                <option value="Vino Dolce">Vino Dolce</option>
+                <option value="Vino Spumante">Vino Spumante</option>
+            </select>
+            <select id="sort-by" onchange="window.renderWines()">
+                <option value="newest">Più recenti</option>
+                <option value="rating">Valutazione più alta</option>
+                <option value="price-desc">Prezzo (dal più alto)</option>
+                <option value="price-asc">Prezzo (dal più basso)</option>
+                <option value="winery">Casa Vinicola (A-Z)</option>
+                <option value="year">Annata</option>
+            </select>
+        </div>
+
+        <div class="table-wrapper">
+            <div class="table-hint">
+                <span>💡 Usa i tasti <strong>↑</strong> e <strong>↓</strong> della tastiera per scorrere l'elenco vini</span>
+                <span id="row-counter-hint"></span>
+            </div>
+            <div class="table-container" id="table-scroll-box">
+                <table class="wine-table">
+                    <thead>
+                        <tr>
+                            <th>Casa Vinicola / Vino</th>
+                            <th>Tipologia</th>
+                            <th>Anno</th>
+                            <th>Prezzo</th>
+                            <th>Carico</th>
+                            <th>Voto</th>
+                            <th>Note</th>
+                            <th>Azioni</th>
+                        </tr>
+                    </thead>
+                    <tbody id="wine-table-body">
+                        <tr><td colspan="8" style="text-align:center; padding: 30px;">Caricamento dati da Firebase...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <aside class="photo-sidebar">
+        <div class="photo-sidebar-title">Etichetta Selezionata</div>
+        <div class="photo-frame" id="photo-display-frame">
+            <div class="photo-placeholder-text">FOTO</div>
+            <div class="photo-placeholder-sub">Clicca su una riga o usa le frecce ↑ ↓ per visualizzare l'etichetta</div>
+        </div>
+        <div class="photo-caption" id="photo-display-caption" style="display:none;">
+            <div class="photo-caption-winery" id="caption-winery"></div>
+            <div class="photo-caption-name" id="caption-name"></div>
+            <div id="caption-price-wrap"></div>
+            <div class="photo-caption-notes" id="caption-notes"></div>
+        </div>
+    </aside>
+</main>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyAgwsKj8yMk_nhjKE4QN9LnOM77DtkN0pA",
+        authDomain: "cantina-sa.firebaseapp.com",
+        projectId: "cantina-sa",
+        storageBucket: "cantina-sa.firebasestorage.app",
+        messagingSenderId: "970119213490",
+        appId: "1:970119213490:web:5543936eb2b798b7c674ab"
+    };
+
+    const COLLECTION_NAME = "cantina_vini";
+    let db = null;
+    let currentPhotoBase64 = '';
+    let winesCache = [];
+    let currentFilteredList = [];
+    let selectedWineId = null;
+
+    document.getElementById('load-date').valueAsDate = new Date();
+
+    function showToast(msg, isError = false) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.className = isError ? 'show error' : 'show';
+        setTimeout(() => { toast.className = ''; }, 3400);
+    }
+
+    function setSyncBadge(state, text) {
+        const badge = document.getElementById('sync-status');
+        badge.className = `sync-badge ${state}`;
+        badge.textContent = text;
+    }
+
+    function formatPrice(val) {
+        if (val === undefined || val === null || val === '' || isNaN(parseFloat(val))) return '-';
+        return parseFloat(val).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+    }
+
+    try {
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+
+        onSnapshot(collection(db, COLLECTION_NAME), (snapshot) => {
+            winesCache = [];
+            snapshot.forEach((docSnap) => {
+                winesCache.push(docSnap.data());
+            });
+            setSyncBadge("online", "☁️ Cloud Sincronizzato");
+            window.renderWines();
+        }, (error) => {
+            console.error("Errore Firestore:", error);
+            setSyncBadge("offline", "❌ Errore connessione Cloud");
+            showToast("Errore di connessione a Firebase: verifica che Cloud Firestore sia stato creato.", true);
+        });
+    } catch (err) {
+        console.error("Errore avvio Firebase:", err);
+        setSyncBadge("offline", "❌ Errore configurazione");
+    }
+
+    const stars = document.querySelectorAll('.star');
+    const ratingInput = document.getElementById('wine-rating');
+
+    stars.forEach(star => {
+        star.addEventListener('click', () => {
+            setRating(parseInt(star.getAttribute('data-val')));
+        });
+    });
+
+    function setRating(val) {
+        ratingInput.value = val;
+        stars.forEach(s => {
+            s.classList.toggle('active', parseInt(s.getAttribute('data-val')) <= val);
+        });
+    }
+
+    window.toggleSpumante = function() {
+        const type = document.getElementById('wine-type').value;
+        document.getElementById('spumante-box').style.display = (type === 'Vino Spumante') ? 'block' : 'none';
+    };
+
+    window.handlePhoto = function(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                const MAX_WIDTH = 450;
+                const scaleSize = MAX_WIDTH / img.width;
+                canvas.width = (img.width > MAX_WIDTH) ? MAX_WIDTH : img.width;
+                canvas.height = (img.width > MAX_WIDTH) ? img.height * scaleSize : img.height;
+
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.68);
+
+                document.getElementById('photo-preview').src = currentPhotoBase64;
+                document.getElementById('photo-preview-container').style.display = 'block';
+                showToast('Foto pronta per il salvataggio Cloud!');
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    };
+
+    window.clearPhoto = function() {
+        currentPhotoBase64 = '';
+        document.getElementById('wine-photo').value = '';
+        document.getElementById('photo-preview').src = '';
+        document.getElementById('photo-preview-container').style.display = 'none';
+    };
+
+    window.saveWine = async function(e) {
+        e.preventDefault();
+        if (!db) {
+            showToast('Database Cloud non connesso!', true);
+            return;
+        }
+
+        const saveBtn = document.getElementById('save-btn');
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Salvataggio in corso...';
+
+        const idField = document.getElementById('wine-id').value;
+        const type = document.getElementById('wine-type').value;
+        const dosage = (type === 'Vino Spumante') ? document.getElementById('spumante-dosage').value : '';
+        const docId = idField ? String(idField) : String(Date.now());
+        const rawPrice = document.getElementById('wine-price').value;
+
+        const wineObj = {
+            id: Number(docId),
+            winery: document.getElementById('winery').value.trim(),
+            name: document.getElementById('wine-name').value.trim(),
+            type: type,
+            dosage: dosage,
+            year: document.getElementById('wine-year').value.trim(),
+            loadDate: document.getElementById('load-date').value,
+            price: rawPrice !== '' ? parseFloat(rawPrice) : null,
+            rating: parseInt(document.getElementById('wine-rating').value) || 0,
+            notes: document.getElementById('wine-notes').value.trim(),
+            photo: currentPhotoBase64
+        };
+
+        try {
+            await setDoc(doc(db, COLLECTION_NAME, docId), wineObj);
+            selectedWineId = wineObj.id;
+            window.resetForm();
+            showToast(idField ? 'Scheda aggiornata su tutti i dispositivi!' : 'Bottiglia salvata e sincronizzata!');
+        } catch (err) {
+            console.error("Errore salvataggio Firestore:", err);
+            showToast('Errore durante il salvataggio nel Cloud.', true);
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Salva nel Cloud';
+        }
+    };
+
+    window.selectWineRow = function(id, shouldScrollIntoView = false) {
+        selectedWineId = id;
+        window.renderWines(shouldScrollIntoView);
+    };
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        const activeTag = document.activeElement ? document.activeElement.tagName.toUpperCase() : '';
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+        if (currentFilteredList.length === 0) return;
+
+        e.preventDefault();
+        const currentIndex = currentFilteredList.findIndex(w => w.id === selectedWineId);
+        let nextIndex = 0;
+
+        if (currentIndex === -1) nextIndex = 0;
+        else if (e.key === 'ArrowDown') nextIndex = Math.min(currentFilteredList.length - 1, currentIndex + 1);
+        else if (e.key === 'ArrowUp') nextIndex = Math.max(0, currentIndex - 1);
+
+        if (nextIndex !== currentIndex || currentIndex === -1) {
+            window.selectWineRow(currentFilteredList[nextIndex].id, true);
+        }
+    });
+
+    function updatePhotoSidebar(wine) {
+        const frame = document.getElementById('photo-display-frame');
+        const caption = document.getElementById('photo-display-caption');
+        const capWinery = document.getElementById('caption-winery');
+        const capName = document.getElementById('caption-name');
+        const capPriceWrap = document.getElementById('caption-price-wrap');
+        const capNotes = document.getElementById('caption-notes');
+
+        if (!wine) {
+            frame.classList.remove('has-image');
+            frame.innerHTML = `
+                <div class="photo-placeholder-text">FOTO</div>
+                <div class="photo-placeholder-sub">Seleziona una riga nella tabella o usa le frecce ↑ ↓ per visualizzare l'etichetta</div>
+            `;
+            caption.style.display = 'none';
+            return;
+        }
+
+        if (wine.photo) {
+            frame.classList.add('has-image');
+            frame.innerHTML = `<img src="${wine.photo}" alt="${escapeHTML(wine.name)}" onclick="window.openLightbox('${wine.photo}')" title="Clicca per ingrandire">`;
+        } else {
+            frame.classList.remove('has-image');
+            frame.innerHTML = `
+                <div class="photo-placeholder-text">📷 NESSUNA FOTO</div>
+                <div class="photo-placeholder-sub">Nessuna immagine caricata per questa bottiglia</div>
+            `;
+        }
+
+        caption.style.display = 'block';
+        capWinery.textContent = wine.winery;
+        capName.textContent = `${wine.name} ${wine.year ? '(' + wine.year + ')' : ''}`;
+        capPriceWrap.innerHTML = (wine.price !== undefined && wine.price !== null && wine.price !== '')
+            ? `<span class="photo-caption-price">${formatPrice(wine.price)}</span>` : '';
+
+        if (wine.notes) {
+            capNotes.style.display = 'block';
+            capNotes.textContent = wine.notes;
+        } else {
+            capNotes.style.display = 'none';
+        }
+    }
+
+    window.openLightbox = function(src) {
+        document.getElementById('lightbox-img').src = src;
+        document.getElementById('lightbox').style.display = 'flex';
+    };
+
+    window.editWine = function(id, event) {
+        if (event) event.stopPropagation();
+        const wine = winesCache.find(w => w.id === id);
+        if (!wine) return;
+
+        document.getElementById('wine-id').value = wine.id;
+        document.getElementById('winery').value = wine.winery;
+        document.getElementById('wine-name').value = wine.name;
+        document.getElementById('wine-type').value = wine.type;
+        window.toggleSpumante();
+        if (wine.dosage) document.getElementById('spumante-dosage').value = wine.dosage;
+        document.getElementById('wine-year').value = wine.year;
+        document.getElementById('load-date').value = wine.loadDate;
+        document.getElementById('wine-price').value = (wine.price !== undefined && wine.price !== null) ? wine.price : '';
+        setRating(wine.rating);
+        document.getElementById('wine-notes').value = wine.notes;
+
+        if (wine.photo) {
+            currentPhotoBase64 = wine.photo;
+            document.getElementById('photo-preview').src = wine.photo;
+            document.getElementById('photo-preview-container').style.display = 'block';
+        } else {
+            window.clearPhoto();
+        }
+
+        document.getElementById('form-heading').textContent = 'Modifica Bottiglia';
+        document.getElementById('cancel-edit-btn').style.display = 'inline-block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.deleteWine = async function(id, event) {
+        if (event) event.stopPropagation();
+        if (!confirm('Vuoi eliminare definitivamente questa scheda dal Cloud?')) return;
+        try {
+            await deleteDoc(doc(db, COLLECTION_NAME, String(id)));
+            if (selectedWineId === id) selectedWineId = null;
+            showToast('Scheda eliminata.');
+        } catch (err) {
+            showToast('Errore durante l\'eliminazione.', true);
+        }
+    };
+
+    window.resetForm = function() {
+        document.getElementById('wine-form').reset();
+        document.getElementById('wine-id').value = '';
+        document.getElementById('load-date').valueAsDate = new Date();
+        document.getElementById('spumante-box').style.display = 'none';
+        document.getElementById('form-heading').textContent = 'Nuova Bottiglia';
+        document.getElementById('cancel-edit-btn').style.display = 'none';
+        setRating(0);
+        window.clearPhoto();
+    };
+
+    window.renderWines = function(scrollSelected = false) {
+        const search = document.getElementById('search-input').value.toLowerCase();
+        const filterType = document.getElementById('filter-type').value;
+        const sortBy = document.getElementById('sort-by').value;
+
+        document.getElementById('stat-total').textContent = winesCache.length;
+        document.getElementById('stat-spumanti').textContent = winesCache.filter(w => w.type === 'Vino Spumante').length;
+        document.getElementById('stat-top').textContent = winesCache.filter(w => w.rating >= 4).length;
+
+        let filtered = winesCache.filter(w => {
+            const matchText = (
+                (w.winery && w.winery.toLowerCase().includes(search)) ||
+                (w.name && w.name.toLowerCase().includes(search)) ||
+                (w.year && w.year.toLowerCase().includes(search)) ||
+                (w.notes && w.notes.toLowerCase().includes(search)) ||
+                (w.dosage && w.dosage.toLowerCase().includes(search))
+            );
+            const matchType = filterType === '' || w.type === filterType;
+            return matchText && matchType;
+        });
+
+        filtered.sort((a, b) => {
+            if (sortBy === 'newest') return b.id - a.id;
+            if (sortBy === 'rating') return b.rating - a.rating;
+            if (sortBy === 'price-desc') return (parseFloat(b.price) || -1) - (parseFloat(a.price) || -1);
+            if (sortBy === 'price-asc') return (parseFloat(a.price) || 999999) - (parseFloat(b.price) || 999999);
+            if (sortBy === 'winery') return (a.winery || '').localeCompare(b.winery || '');
+            if (sortBy === 'year') return (b.year || '').localeCompare(a.year || '');
+            return 0;
+        });
+
+        currentFilteredList = filtered;
+
+        const tbody = document.getElementById('wine-table-body');
+        const counterHint = document.getElementById('row-counter-hint');
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 36px; color: var(--text-muted); font-weight:600;">Nessun vino presente. Compila il modulo a sinistra per inserire la prima bottiglia nel Cloud.</td></tr>`;
+            counterHint.textContent = '';
+            updatePhotoSidebar(null);
+            return;
+        }
+
+        let activeWine = filtered.find(w => w.id === selectedWineId);
+        if (!activeWine) {
+            activeWine = filtered[0];
+            selectedWineId = activeWine.id;
+        }
+
+        const activeIndex = filtered.findIndex(w => w.id === selectedWineId);
+        counterHint.textContent = `Riga ${activeIndex + 1} di ${filtered.length}`;
+
+        tbody.innerHTML = filtered.map(w => {
+            const isSelected = (w.id === selectedWineId);
+            const starsHtml = '★'.repeat(w.rating) + '<span style="color:#d1d6d2">' + '★'.repeat(5 - w.rating) + '</span>';
+            const dateFormatted = w.loadDate ? new Date(w.loadDate).toLocaleDateString('it-IT') : '-';
+
+            return `
+                <tr id="wine-row-${w.id}" class="${isSelected ? 'selected-row' : ''}" onclick="window.selectWineRow(${w.id})">
+                    <td>
+                        <div class="td-winery">${escapeHTML(w.winery)}</div>
+                        <div class="td-name">${escapeHTML(w.name)} ${w.photo ? '📷' : ''}</div>
+                    </td>
+                    <td>
+                        <span class="badge">${escapeHTML(w.type)}</span>
+                        ${w.dosage ? `<span class="badge-sub">${escapeHTML(w.dosage)}</span>` : ''}
+                    </td>
+                    <td><strong>${escapeHTML(w.year) || '-'}</strong></td>
+                    <td class="td-price">${formatPrice(w.price)}</td>
+                    <td style="white-space:nowrap; font-size:0.81rem;">${dateFormatted}</td>
+                    <td class="td-stars">${starsHtml}</td>
+                    <td class="td-notes" title="${escapeHTML(w.notes)}">${escapeHTML(w.notes) || '-'}</td>
+                    <td>
+                        <div class="td-actions">
+                            <button type="button" class="btn btn-edit" onclick="window.editWine(${w.id}, event)">Modifica</button>
+                            <button type="button" class="btn btn-danger" onclick="window.deleteWine(${w.id}, event)">Elimina</button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        updatePhotoSidebar(activeWine);
+
+        if (scrollSelected) {
+            const rowEl = document.getElementById(`wine-row-${selectedWineId}`);
+            if (rowEl) rowEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+    };
+
+    function escapeHTML(str) {
+        if (!str) return '';
+        return String(str).replace(/[&<>'"]/g, tag => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        }[tag]));
+    }
+
+    window.exportExcel = function() {
+        if (winesCache.length === 0) {
+            showToast('La cantina è vuota.', true);
+            return;
+        }
+        const rows = winesCache.map(w => ({
+            'Casa Vinicola': w.winery,
+            'Nome Vino': w.name,
+            'Tipologia': w.type,
+            'Classificazione Spumante': w.dosage || '-',
+            'Anno': w.year || '-',
+            'Prezzo (€)': (w.price !== undefined && w.price !== null && w.price !== '') ? parseFloat(w.price) : '-',
+            'Data Carico': w.loadDate ? new Date(w.loadDate).toLocaleDateString('it-IT') : '-',
+            'Valutazione (1-5)': w.rating > 0 ? w.rating : '-',
+            'Note': w.notes || '',
+            'Foto Presente': w.photo ? 'Sì' : 'No'
+        }));
+
+        if (typeof XLSX !== 'undefined') {
+            const worksheet = XLSX.utils.json_to_sheet(rows);
+            worksheet['!cols'] = [
+                { wch: 24 }, { wch: 26 }, { wch: 16 }, { wch: 26 },
+                { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 40 }, { wch: 14 }
+            ];
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Cantina Vini');
+            XLSX.writeFile(workbook, `Cantina_SA_${new Date().toISOString().slice(0,10)}.xlsx`);
+            showToast('File Excel scaricato!');
+        }
+    };
+
+    window.exportData = function() {
+        const dataStr = JSON.stringify(winesCache, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Cantina_SA_Backup_${new Date().toISOString().slice(0,10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup scaricato!');
+    };
+
+    window.importData = async function(event) {
+        const file = event.target.files[0];
+        if (!file || !db) return;
+        const reader = new FileReader();
+        reader.onload = async function(e) {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if (!Array.isArray(imported)) throw new Error('Formato non valido');
+                showToast('Caricamento dati nel Cloud in corso...');
+                for (const item of imported) {
+                    const docId = String(item.id || Date.now() + Math.floor(Math.random()*1000));
+                    await setDoc(doc(db, COLLECTION_NAME, docId), { ...item, id: Number(docId) });
+                }
+                showToast('Backup caricato su Firebase Cloud!');
+            } catch (err) {
+                showToast('Errore durante l\'importazione.', true);
+            }
+        };
+        reader.readAsText(file);
+    };
+</script>
+</body>
+</html>
